@@ -46,7 +46,6 @@ DEFAULTS = {
     'limiter_enabled': False,
 }
 
-# Expose SERVICES so udp_runtime.configure() / disconnect() can reference 'udp'.
 SERVICES = {'udp': UDP_SERVICE}
 
 
@@ -86,7 +85,6 @@ def write(path, text, mode=0o600):
 
 def save(config):
     merged = {**DEFAULTS, **config}
-    # Keep compatibility with modules reading /etc/vpnmanager/config.json if present.
     write(CONFIG_PATH, json.dumps(merged, indent=2) + '\n')
 
 
@@ -217,7 +215,6 @@ def expire_users():
             disconnect_user(username)
 
 
-# --- UDP-only admission (no SSH / OpenVPN / Dropbear dependencies) ---
 def _prune_admission(data):
     live_addrs = set(udp_runtime.sessions())
     now = time.time()
@@ -269,8 +266,6 @@ def release(protocol, token):
         os.replace(temp, ADMISSION_FILE)
 
 
-# Provide an in-process 'admission' module object so udp_runtime's
-# `import admission` inside _serve() resolves cleanly to UDP-only reserve/release.
 sys.modules.setdefault('admission', sys.modules[__name__])
 
 
@@ -346,7 +341,6 @@ def setup_online_service(config):
         subprocess.run(['systemctl', 'disable', '--now', ONLINE_SERVICE], check=False)
 
 
-# --- UDP-only Online Count & HTTP Endpoint (:8888 /server/online_app) ---
 def udp_online_users():
     managed_set = set(users())
     raw_sessions = udp_runtime.sessions()
@@ -408,7 +402,6 @@ def serve_online():
     Server((host, p), OnlineHandler).serve_forever()
 
 
-# --- CLI Menu (UDP Only) ---
 def print_status(cfg):
     host_display = cfg.get('endpoint') or cfg.get('host', '0.0.0.0')
     p = cfg.get('online_port', 8888)
