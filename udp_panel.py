@@ -445,9 +445,12 @@ def menu():
                 ep = endpoint(input(f'Public IP or Domain [{cfg.get("endpoint", "")}]: ').strip() or cfg.get('endpoint', ''))
                 uport = port(input(f'UDP Port [{cfg.get("udp_port", 36712)}]: ').strip() or cfg.get('udp_port', 36712))
                 prange = input(f'Port Hop Range [{cfg.get("udp_port_range", "10000-65000")}]: ').strip() or cfg.get('udp_port_range', '10000-65000')
+                cur_obfs = str(cfg.get('udp_obfs') or 'svpn').strip() or 'svpn'
+                obfs_input = input(f'UDP Obfs [{cur_obfs}]: ').strip()
                 cfg['endpoint'] = ep
                 cfg['udp_port'] = uport
                 cfg['udp_port_range'] = prange
+                cfg['udp_obfs'] = obfs_input or cur_obfs
                 cfg.setdefault('enabled', [])
                 if 'udp' not in cfg['enabled']:
                     cfg['enabled'].append('udp')
