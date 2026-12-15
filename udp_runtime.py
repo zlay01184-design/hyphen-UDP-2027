@@ -29,7 +29,6 @@ HASHES = {'amd64': '7ee32d3babee7465e4afba766216abbd199cf33cf2356e95eaa300637981
           'arm64': 'b1d2e2462fd8b97c8768a379305bb9b0517bf2780ad7f17733763212bcecb448'}
 
 
-
 def identity(pid):
     try:
         return Path(f'/proc/{int(pid)}/stat').read_text().rsplit(')', 1)[1].split()[19]
@@ -165,12 +164,13 @@ def configure(m, config, number):
     idle = idle_timeout(config.get('udp_idle_timeout', DEFAULT_IDLE_TIMEOUT))
     endpoint = m.endpoint(config['endpoint'])
     cert, key = certificates(m, endpoint)
+    chosen_obfs = str(config.get('udp_obfs') or 'svpn').strip() or 'svpn'
     data = {'listen': f'{config.get("host", "0.0.0.0")}:{number}', 'protocol': 'udp', 'idle_timeout': idle, 'cert': str(cert), 'key': str(key),
             'up_mbps': config.get('udp_up_mbps', 100), 'down_mbps': config.get('udp_down_mbps', 100),
-            'obfs': config.get('udp_obfs') or 'svpn', 'auth': {'mode': 'external', 'config': {}}}
+            'obfs': chosen_obfs, 'auth': {'mode': 'external', 'config': {}}}
     m.write(CONFIG, json.dumps(data, indent=2))
     print('[2/3] Configuring shared account authentication...', flush=True)
-    config['udp_obfs'] = data['obfs']
+    config['udp_obfs'] = chosen_obfs
     config.setdefault('udp_port_range', '10000-65000')
     config['udp_idle_timeout'] = idle
     config['udp_core_version'] = CORE_VERSION
