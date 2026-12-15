@@ -147,14 +147,33 @@ def set_password(username, secret):
     accounts.update(username, password=secret)
 
 
+def get_expiry_display(username):
+    try:
+        out = capture('chage', '-l', username)
+        for line in out.splitlines():
+            if line.lower().startswith('account expires'):
+                val = line.split(':', 1)[1].strip()
+                return val or 'Never'
+    except subprocess.SubprocessError:
+        pass
+    return 'Unknown'
+
+
 def set_expiry(username, days):
     days = int(days)
     if not 1 <= days <= 3650:
         raise ValueError('Days must be between 1 and 3650.')
     exp_date = dt.date.today() + dt.timedelta(days=days)
     run('chage', '-E', exp_date.isoformat(), username)
+    subprocess.run(['usermod', '-U', username], check=False)
     accounts.update(username, expires_at=None)
     return exp_date
+
+
+def renew_user(username, days):
+    managed(username)
+    exp_date = set_expiry(username, days)
+    print(f'Renewed UDP user "{username}" until {exp_date} (+{int(days)} days).')
 
 
 def create_user(username, days, secret=None, limit=1):
@@ -412,6 +431,7 @@ def print_status(cfg):
     print('=' * 46)
     print(f'  Endpoint / IP : {cfg.get("endpoint") or "(not set)"}')
     print(f'  UDP Port      : {cfg.get("udp_port")} (Hop: {cfg.get("udp_port_range")})')
+    print(f'  UDP Obfs      : {cfg.get("udp_obfs") or "svpn"}')
     print(f'  Online Users  : {summary["total"]}')
     print(f'  ONLINE APP    : {state} (Port {p})')
     print(f'  Link 1        : http://{host_display}:{p}/server/online_app')
@@ -431,6 +451,7 @@ def menu():
         print('  5. View Online Users (Live)')
         print('  6. Toggle / Configure ONLINE APP (:8888)')
         print('  7. Restart UDP Server')
+        print('  8. Renew UDP User Expiry')
         print('  0. Exit')
         choice = input('Select option: ').strip()
         try:
@@ -465,8 +486,11 @@ def menu():
                 if not ulist:
                     print('No UDP users found.')
                 for u in ulist:
-                    lim = recs.get(u, {}).get('limit', 1)
-                    print(f'  - {u} (limit: {lim})')
+                    rec = recs.get(u, {})
+                    pw = rec.get('password') or '(hidden)'
+                    lim = rec.get('limit', 1)
+                    exp = get_expiry_display(u)
+                    print(f'  - User: {u} | Pass: {pw} | Expires: {exp} | Limit: {lim}')
             elif choice == '5':
                 s = online_summary()
                 print(f'Total online UDP users: {s["total"]}')
@@ -490,6 +514,10 @@ def menu():
                 cfg = load()
                 udp_runtime.configure(sys.modules[__name__], cfg, port(cfg['udp_port']))
                 setup_online_service(cfg)
+            elif choice == '8':
+                uname = valid_user(input('Username to renew: ').strip())
+                days = int(input('Extend days [30]: ').strip() or '30')
+                renew_user(uname, days)
             elif choice == '0':
                 break
             else:
